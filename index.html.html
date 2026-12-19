@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tap Test</title>
+<meta name="claude:search" content="A simple reaction time game. Tap each shape as fast as you can as it appears on a blank screen, with the next one popping up right after, for 15 taps. Shapes and colors change every tap. Compares you with your own past games and keeps a top 10 of best games saved on your device. Similar to a reaction time test.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f6;--ink:#1b2233;--mute:#667088;--card:#fff;--line:#d9deea;--accent:#4c7dff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151c;--ink:#eef1f8;--mute:#9099b0;--card:#1c212c;--line:#2b3242}}
+:root[data-theme="dark"]{--bg:#12151c;--ink:#eef1f8;--mute:#9099b0;--card:#1c212c;--line:#2b3242}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#app{position:relative;height:100%;width:100%;max-width:560px;margin:0 auto}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.screen.on{display:flex}
+h1{font-size:3.4rem;line-height:1;margin:0 0 12px;font-weight:800;letter-spacing:-.03em}
+p{margin:0 0 28px;color:var(--mute);font-size:1.1rem;line-height:1.45;max-width:30ch}
+button.main{font:inherit;font-weight:700;font-size:1.25rem;background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:18px 44px;cursor:pointer}
+button.main:active{transform:scale(.97)}
+button.ghost{font:inherit;font-weight:600;font-size:1.05rem;background:none;color:var(--mute);border:0;padding:16px 24px;cursor:pointer;margin-top:6px}
+.demo{display:flex;gap:14px;margin-bottom:36px}
+.demo i{display:block;width:34px;height:34px}
+#play{padding:0}
+#hud{position:absolute;top:18px;left:0;right:0;display:flex;justify-content:center;gap:8px}
+#hud b{width:10px;height:10px;border-radius:50%;background:var(--line)}
+#hud b.done{background:var(--ink)}
+#msg{font-size:5rem;font-weight:800;letter-spacing:-.03em;pointer-events:none}
+#msg.small{font-size:2.2rem;color:var(--mute)}
+#tgt{position:absolute;width:104px;height:104px;border:0;background:none;padding:0;display:none;cursor:pointer}
+#tgt span{position:absolute;inset:14px;display:block}
+#flash{position:absolute;bottom:14%;left:0;right:0;text-align:center;font-weight:700;color:var(--mute);font-size:1.3rem;pointer-events:none}
+.big{font-size:6.5rem;font-weight:800;letter-spacing:-.05em;line-height:1}
+.big small{font-size:2rem;letter-spacing:0;margin-left:6px;color:var(--mute);font-weight:700}
+.pct{font-size:1.6rem;font-weight:700;margin:14px 0 4px}
+.rate{font-size:1.1rem;color:var(--mute);margin-bottom:26px}
+#bars{display:flex;align-items:flex-end;gap:4px;height:90px;margin-bottom:6px}
+#bars div{width:14px;border-radius:6px 6px 2px 2px;min-height:6px}
+#stats{color:var(--mute);font-size:.95rem;margin-bottom:30px}
+.note{position:absolute;bottom:14px;font-size:.75rem;color:var(--mute);max-width:34ch}
+#name{font:inherit;font-size:1.05rem;text-align:center;width:min(260px,80%);padding:13px 16px;margin-bottom:16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);user-select:text;-webkit-user-select:text}
+#name:focus{outline:2px solid var(--accent);outline-offset:1px}
+#rows{width:min(380px,100%);margin:6px 0 20px}
+.row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;text-align:left;font-weight:600}
+.row:nth-child(odd){background:var(--card)}
+.row.me{outline:2px solid var(--accent)}
+.row .rk{width:1.6rem;color:var(--mute);font-weight:700}
+.row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .ms{font-weight:800}
+#bmsg{color:var(--mute);padding:20px 0}
+.h2{font-size:2.4rem;font-weight:800;letter-spacing:-.03em;margin:0 0 10px}
+</style>
+</head>
+<body>
+<div id="app">
+  <section class="screen on" id="home">
+    <div class="demo" id="demo"></div>
+    <h1>Tap Test</h1>
+    <p>Tap each shape as soon as it appears. The next one pops up right away. 15 taps.</p>
+    <input id="name" maxlength="12" placeholder="Your name (optional)" autocomplete="off" aria-label="Your name">
+    <button class="main" id="start">Start new game</button>
+    <button class="ghost" id="lb1">Best games</button>
+    <div class="note">Scores are saved on this device only.</div>
+  </section>
+
+  <section class="screen" id="play">
+    <div id="hud"></div>
+    <div id="msg"></div>
+    <button id="tgt" aria-label="Tap the shape"><span></span></button>
+    <div id="flash"></div>
+  </section>
+
+  <section class="screen" id="result">
+    <div class="big"><span id="avg">0</span><small>ms</small></div>
+    <div class="pct" id="pct"></div>
+    <div class="rate" id="rate"></div>
+    <div id="bars"></div>
+    <div id="stats"></div>
+    <button class="main" id="again">Play again</button>
+    <button class="ghost" id="lb2">Best games</button>
+    <button class="ghost" id="done">Done</button>
+  </section>
+
+  <section class="screen" id="board">
+    <h2 class="h2">Best games</h2>
+    <div id="rows"><div id="bmsg">Loading…</div></div>
+    <button class="main" id="bstart">Start new game</button>
+    <button class="ghost" id="bback">Back</button>
+  </section>
+</div>
+
+<script>
+(function(){
+var ROUNDS=15;
+var COLORS=["#ff5a5f","#ffb400","#00c2a8","#4c7dff","#b15cff","#ff7ab6"];
+var SHAPES={
+ circle:"border-radius:50%",
+ square:"border-radius:16%",
+ triangle:"clip-path:polygon(50% 0,100% 100%,0 100%)",
+ diamond:"clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)",
+ hexagon:"clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%)",
+ star:"clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)",
+ plus:"clip-path:polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%)"
+};
+var NAMES=Object.keys(SHAPES);
+var $=function(id){return document.getElementById(id)};
+var screens=["home","play","result","board"];
+var lastAvg=null;
+function getName(){var n=($("name").value||"").trim().slice(0,12);return n||"Anonymous"}
+try{var sn=localStorage.getItem("tt_name");if(sn)$("name").value=sn}catch(e){}
+$("name").addEventListener("input",function(){try{localStorage.setItem("tt_name",$("name").value.slice(0,12))}catch(e){}});
+function show(id){screens.forEach(function(s){$(s).classList.toggle("on",s===id)})}
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function wait(ms){return new Promise(function(r){timer=setTimeout(r,ms)})}
+
+var timer,state="idle",t0=0,results=[],falseStarts=0,round=0,lastShape="",lastColor="",gen=0,lastX=null,lastY=null;
+
+// Home screen demo shapes
+(function(){var d=$("demo");NAMES.slice(0,5).forEach(function(n,i){var e=document.createElement("i");e.style.cssText=SHAPES[n]+";background:"+COLORS[i];d.appendChild(e)})})();
+
+function hud(){var h=$("hud");h.innerHTML="";for(var i=0;i<ROUNDS;i++){var b=document.createElement("b");if(i<results.length)b.className="done";h.appendChild(b)}}
+function msg(t,small){var m=$("msg");m.textContent=t;m.className=small?"small":""}
+
+async function startGame(){
+  gen++;var g=gen;
+  results=[];falseStarts=0;round=0;lastShape="";lastColor="";lastX=null;lastY=null;
+  show("play");hud();$("flash").textContent="";$("tgt").style.display="none";
+  state="countdown";
+  var words=["Ready","Set","Go"];
+  for(var i=0;i<words.length;i++){msg(words[i]);await wait(i===2?500:750);if(g!==gen)return}
+  msg("");
+  await wait(600);if(g!==gen)return;
+  while(results.length<ROUNDS){
+    var ok=await playRound(g);
+    if(g!==gen)return;
+    if(ok){hud()}
+  }
+  finish();
+}
+
+function playRound(g){
+  return new Promise(async function(resolve){
+    window.__resolve=function(ok){resolve(ok)};
+    state="waiting";msg("");
+    var delay=results.length===0?700+Math.random()*800:0;
+    await wait(delay);
+    if(g!==gen)return resolve(false);
+    if(state!=="waiting")return resolve(false); // false start handled elsewhere
+    var shape,color;
+    do{shape=pick(NAMES)}while(shape===lastShape);
+    do{color=pick(COLORS)}while(color===lastColor);
+    lastShape=shape;lastColor=color;
+    var t=$("tgt"),pa=$("play");
+    var W=pa.clientWidth,H=pa.clientHeight,s=104;
+    var x,y,tries=0;do{x=20+Math.random()*(W-s-40);y=70+Math.random()*(H-s-140);tries++}while(lastX!==null&&Math.hypot(x-lastX,y-lastY)<150&&tries<20);lastX=x;lastY=y;
+    t.style.left=x+"px";t.style.top=y+"px";
+    var sp=t.firstElementChild;
+    var scale=.7+Math.random()*.4;
+    sp.style.cssText=SHAPES[shape]+";background:"+color+";transform:scale("+scale+")";
+    t.style.display="block";
+    state="target";
+    requestAnimationFrame(function(){t0=performance.now()});
+  });
+}
+
+function flashMsg(t){$("flash").textContent=t}
+
+// Target tap
+$("tgt").addEventListener("pointerdown",function(e){
+  e.stopPropagation();
+  if(state!=="target")return;
+  var rt=Math.round(performance.now()-t0);
+  clearTimeout(timer);state="between";
+  $("tgt").style.display="none";
+  results.push(rt);
+  flashMsg(rt+" ms");
+  window.__resolve&&window.__resolve(true);
+});
+
+function label(p){
+ if(p>=95)return "Elite reflexes";
+ if(p>=80)return "Very quick";
+ if(p>=55)return "Above average";
+ if(p>=35)return "Average";
+ if(p>=15)return "A bit slow";
+ return "Slow lane"}
+
+function loadScores(){try{var v=JSON.parse(localStorage.getItem("tt_scores15")||"[]");return Array.isArray(v)?v.filter(function(x){return x&&typeof x.avg==="number"}):[]}catch(e){return []}}
+function saveScore(rec){var a=loadScores();a.push(rec);a.sort(function(x,y){return x.avg-y.avg});a=a.slice(0,100);try{localStorage.setItem("tt_scores15",JSON.stringify(a))}catch(e){}}
+
+function finish(){
+  state="done";
+  var sum=results.reduce(function(a,b){return a+b},0);
+  var avg=Math.round(sum/results.length);
+  var best=Math.min.apply(null,results),worst=Math.max.apply(null,results);
+  $("avg").textContent=avg;lastAvg=avg;
+  $("pct").textContent="Ranking you…";
+  $("rate").textContent="";
+  var bars=$("bars");bars.innerHTML="";
+  results.forEach(function(r){
+    var d=document.createElement("div");
+    d.style.height=Math.max(6,Math.min(90,(r/600)*90))+"px";
+    d.style.background=r===best?"var(--accent)":"var(--line)";
+    bars.appendChild(d);
+  });
+  $("stats").textContent="Best "+best+" ms. Slowest "+worst+" ms.";
+  show("result");
+  var prev=loadScores(),n=prev.length;
+  var slower=0;prev.forEach(function(v){if(v.avg>avg)slower++});
+  var pb=n?Math.min.apply(null,prev.map(function(v){return v.avg})):null;
+  saveScore({avg:avg,best:best,name:getName(),t:Date.now()});
+  if(!n){$("pct").textContent="First game saved";$("rate").textContent="Now try to beat "+avg+" ms."}
+  else{
+    $("pct").textContent="Faster than "+Math.round(slower/n*100)+"% of your past games";
+    $("rate").textContent=avg<pb?"New personal best! Previous best "+pb+" ms.":"Personal best: "+pb+" ms";
+  }
+}
+
+function openBoard(){
+  show("board");
+  var rows=$("rows");rows.innerHTML="";
+  var all=loadScores().slice(0,10);
+  if(!all.length){var x=document.createElement("div");x.id="bmsg";x.textContent="No scores yet. Play a game.";rows.appendChild(x);return}
+  var marked=false;
+  all.forEach(function(v,i){
+    var r=document.createElement("div");r.className="row";
+    if(!marked&&lastAvg!==null&&v.avg===lastAvg){r.classList.add("me");marked=true}
+    var a=document.createElement("span");a.className="rk";a.textContent=String(i+1);
+    var b=document.createElement("span");b.className="nm";b.textContent=typeof v.name==="string"&&v.name?v.name:"Anonymous";
+    var c=document.createElement("span");c.className="ms";c.textContent=v.avg+" ms";
+    r.appendChild(a);r.appendChild(b);r.appendChild(c);rows.appendChild(r);
+  });
+}
+$("lb1").addEventListener("click",openBoard);
+$("lb2").addEventListener("click",openBoard);
+$("bstart").addEventListener("click",startGame);
+$("bback").addEventListener("click",function(){show("home")});
+$("start").addEventListener("click",startGame);
+$("again").addEventListener("click",startGame);
+$("done").addEventListener("click",function(){gen++;clearTimeout(timer);state="idle";show("home")});
+})();
+</script>
+</body>
+</html>
